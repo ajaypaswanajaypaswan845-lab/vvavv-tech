@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPSC Anatomy — Nested Visual Mechanics</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-serif-ed { font-family: 'Instrument Serif', Georgia, serif; }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Russian-doll zoom transition */
+    @keyframes layerZoomIn {
+      0%   { opacity: 0; transform: scale(0.95); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .layer-enter {
+      animation: layerZoomIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Interactive SVG blocks */
+    .drill-block {
+      cursor: pointer;
+      transition: transform 0.18s ease, filter 0.18s ease, opacity 0.2s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .drill-block:hover {
+      filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.16));
+      transform: translateY(-2px);
+    }
+
+    @keyframes pulseGold {
+      0%, 100% { opacity: 0.7; transform: scale(1); }
+      50% { opacity: 0.25; transform: scale(1.25); }
+    }
+    .gold-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseGold 2.2s ease-in-out infinite;
+    }
+
+    /* Nested frame shadow */
+    .nested-frame {
+      box-shadow:
+        0 0 0 1px #e2e8f0,
+        0 10px 30px -10px rgba(15, 23, 42, 0.08),
+        0 20px 0 -10px #f8fafc,
+        0 20px 0 -9px #e2e8f0;
+    }
+
+    #vizTooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    input[type="range"].clean-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].clean-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #e11d48;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 5px rgba(225, 29, 72, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Minimal Top Header + Nested Breadcrumb Navigation -->
+  <header class="max-w-[1440px] w-full mx-auto px-5 sm:px-8 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 flex-wrap">
+      <button type="button" id="btnHomeTitle" class="font-serif-ed text-3xl sm:text-4xl text-slate-900 tracking-tight leading-none hover:opacity-80 transition">
+        UPSC <span class="italic text-rose-600">Anatomy</span>
+      </button>
+
+      <!-- Live Nested Breadcrumb Trail (L0 -> L1 -> L2) -->
+      <nav id="breadcrumbNav" class="flex items-center gap-1.5 font-mono-num text-xs" aria-label="Zoom depth">
+        <!-- Rendered by JS -->
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div id="depthPills" class="hidden sm:flex items-center gap-1 font-mono-num text-[10px] text-slate-400">
+        <!-- L0 / L1 / L2 depth indicators -->
+      </div>
+      <button type="button" id="btnZoomOut" class="hidden px-3 py-1 rounded-full border border-slate-300 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 font-mono-num text-[11px] font-semibold transition">
+        ← Zoom Out (ESC)
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Nested Canvas Stage -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-7 pb-6 flex flex-col justify-center">
+    <div id="stageContainer" class="w-full rounded-2xl bg-white transition-all duration-300">
+      <svg id="mainSvg" viewBox="0 0 1360 740" class="w-full h-auto select-none" role="img" aria-label="UPSC CSE Nested Visual Mechanics"></svg>
+    </div>
+
+    <!-- Contextual Tactile Scrubber Bar (Only appears for active layer's direct manipulation) -->
+    <div id="layerControls" class="mt-3 flex flex-wrap items-center justify-center gap-5 min-h-[36px]">
+      <!-- Rendered dynamically per layer -->
+    </div>
+  </main>
+
+  <div id="vizTooltip" class="bg-slate-900 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-mono-num shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // Grounded CSE 2025 / 2026 Data
+    // =========================================================================
+    const PAPERS = [
+      { id: "gs1",  zone: "prelims", label: "GS-I",  sub: "100 MCQ", hours: 2, marks: 200, role: "reset",   color: "#94a3b8", tip: "Prelims GS-I · 200m · 2h · Click to inspect 100Q grid" },
+      { id: "csat", zone: "prelims", label: "CSAT",  sub: "≥33%",    hours: 2, marks: 200, role: "veto",    color: "#e11d48", tip: "Prelims CSAT · 200m · 2h · Click to inspect 33% cliff" },
+      { id: "pA",   zone: "veto",    label: "Lang A",sub: "≥25%",    hours: 3, marks: 300, role: "veto",    color: "#e11d48", tip: "Paper A Indian Lang · 300m · 0 rank · Click to test guillotine" },
+      { id: "pB",   zone: "veto",    label: "Eng B", sub: "≥25%",    hours: 3, marks: 300, role: "veto",    color: "#e11d48", tip: "Paper B English · 300m · 0 rank · Click to test guillotine" },
+      { id: "g1",   zone: "overlap", label: "GS I",  sub: "Hist/Geo",hours: 3, marks: 250, role: "overlap", color: "#4f46e5", tip: "Mains GS-I · 250m · 3h · Click to unpack 20Q structure" },
+      { id: "g2",   zone: "overlap", label: "GS II", sub: "Polity",  hours: 3, marks: 250, role: "overlap", color: "#4f46e5", tip: "Mains GS-II · 250m · 3h · Click to unpack 20Q structure" },
+      { id: "g3",   zone: "overlap", label: "GS III",sub: "Econ/Sci",hours: 3, marks: 250, role: "overlap", color: "#4f46e5", tip: "Mains GS-III · 250m · 3h · Click to unpack 20Q structure" },
+      { id: "es",   zone: "blind",   label: "Essay", sub: "2×125m",  hours: 3, marks: 250, role: "blind",   color: "#7c3aed", tip: "Mains Essay · 250m · 0 Prelims Qs · Click to unpack" },
+      { id: "g4",   zone: "blind",   label: "GS IV", sub: "Ethics",  hours: 3, marks: 250, role: "blind",   color: "#7c3aed", tip: "Mains Ethics · 250m · 0 Prelims Qs · Click to unpack" },
+      { id: "o1",   zone: "blind",   label: "Opt I", sub: "Elective",hours: 3, marks: 250, role: "blind",   color: "#9333ea", tip: "Optional Paper I · 250m · 0 Prelims Qs · Click to unpack" },
+      { id: "o2",   zone: "blind",   label: "Opt II",sub: "Elective",hours: 3, marks: 250, role: "blind",   color: "#9333ea", tip: "Optional Paper II · 250m · 0 Prelims Qs · Click to unpack" }
+    ];
+
+    const GS1_2026_SUBJECTS = [
+      { name: "Sci-Tech",  count: 17, color: "#0ea5e9", mains: "GS III" },
+      { name: "Economy",   count: 16, color: "#10b981", mains: "GS III" },
+      { name: "Int. Rel.", count: 12, color: "#3b82f6", mains: "GS II"  },
+      { name: "Geography", count: 10, color: "#06b6d4", mains: "GS I"   },
+      { name: "Anc/Med",   count: 8,  color: "#f59e0b", mains: "GS I"   },
+      { name: "Env/Eco",   count: 8,  color: "#14b8a6", mains: "GS III" },
+      { name: "Governance",count: 8,  color: "#6366f1", mains: "GS II"  },
+      { name: "Art/Cult",  count: 7,  color: "#ea580c", mains: "GS I"   },
+      { name: "Mod Hist",  count: 5,  color: "#d97706", mains: "GS I"   },
+      { name: "Polity",    count: 5,  color: "#2563eb", mains: "GS II"  },
+      { name: "Misc",      count: 3,  color: "#94a3b8", mains: "None"   },
+      { name: "Agri",      count: 1,  color: "#84cc16", mains: "GS III" }
+    ];
+
+    const SERVICES_2025 = [
+      { id: "ias", name: "IAS",     full: "Administrative", seats: 180, gen: 74,  color: "#059669", minScore: 1005 },
+      { id: "ifs", name: "IFS",     full: "Foreign",        seats: 55,  gen: 22,  color: "#2563eb", minScore: 993  },
+      { id: "ips", name: "IPS",     full: "Police",         seats: 150, gen: 60,  color: "#4f46e5", minScore: 981  },
+      { id: "gra", name: "Group A", full: "IRS / Central",  seats: 507, gen: 211, color: "#7c3aed", minScore: 969  },
+      { id: "grb", name: "Group B", full: "Central B",      seats: 195, gen: 79,  color: "#64748b", minScore: 963  }
+    ];
+
+    // Nested Navigation Stack (Matryoshka State!)
+    // path: [] = L0 Overview
+    // path: ['prelims'] = L1 Prelims 180Q Minefield
+    // path: ['veto']    = L1 Language Guillotine
+    // path: ['mains']   = L1 Mains 7-Paper Micro-Architecture
+    // path: ['mains', 'g1'..'o2'] = L2 Single Paper 180-Min Clock & Word Pressure
+    // path: ['oral']    = L1 108-Mark Corridor & 1,087 Service Allocation
+    // path: ['oral', 'lbsnaa'] = L2 LBSNAA 94-Week Induction Timeline
+    const state = {
+      path: [],
+      // Interactive simulation variables
+      attempted: 82,
+      accuracy: 72,
+      csatMarks: 80,
+      langScore: 120,   // >= 75 passes; < 75 drops the guillotine!
+      mainsBase: 795,
+      oralScore: 192,
+      gs1ColorMode: "score" // 'score' | 'subject'
+    };
+
+    function go(newPath) {
+      state.path = newPath;
+      render();
+    }
+
+    function zoomOut() {
+      if (state.path.length > 0) {
+        state.path = state.path.slice(0, -1);
+        render();
+      }
+    }
+
+    function commonDefs() {
+      return `
+        <defs>
+          <pattern id="hatch-rose" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="7" height="7" fill="#fff1f2" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#fda4af" stroke-width="2.5" />
+          </pattern>
+          <pattern id="hatch-slate" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="7" height="7" fill="#f8fafc" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#cbd5e1" stroke-width="2.5" />
+          </pattern>
+          <linearGradient id="g-drain" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.03" />
+          </linearGradient>
+        </defs>
+      `;
+    }
+
+    // =========================================================================
+    // LAYER 0: MACRO ANATOMY (Click ANY zone to zoom inside!)
+    // =========================================================================
+    function renderL0() {
+      const svg = document.getElementById("mainSvg");
+      const anyVeto = state.csatMarks < 66.67 || state.langScore < 75;
+      const finalScore = state.mainsBase + state.oralScore;
+      const passFinal = !anyVeto && finalScore >= 963;
+
+      let out = commonDefs();
+
+      // --- TOP BAND: 1,000-DOT HUMAN SIEVE ---
+      out += `<text x="24" y="26" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#64748b">01 · HUMAN SIEVE · 1 DOT ≈ 938 CANDIDATES (CSE 2025)</text>`;
+      out += `<text x="1336" y="26" text-anchor="end" font-size="11" font-family="JetBrains Mono, monospace" fill="#94a3b8">CLICK ANY BLOCK BELOW TO ZOOM INSIDE ⊕</text>`;
+
+      const sX = { apply: 24, appear: 320, mains: 630, oral: 960, final: 1210 };
+      for (let i = 0; i < 1000; i++) {
+        const cx = sX.apply + (i % 50) * 4.4;
+        const cy = 44 + Math.floor(i / 50) * 4.4;
+        const isGold = i === 499;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isGold ? 2.6 : 1.4}" fill="${isGold ? "#eab308" : (i < 615 ? "#475569" : "#cbd5e1")}" />`;
+      }
+      out += `<text x="24" y="148" font-size="18" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">937,876</text>`;
+      out += `<text x="86" y="148" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748b">APPLIED</text>`;
+
+      out += `<path d="M 248,44 C 282,44 286,54 316,54 L 316,108 C 286,108 282,98 248,98 Z" fill="#cbd5e1" opacity="0.45" />`;
+      out += `<path d="M 248,98 C 272,98 276,138 286,156 L 266,156 C 260,138 256,130 248,130 Z" fill="#e2e8f0" opacity="0.7" />`;
+      out += `<text x="276" y="168" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#94a3b8">-38.5% NO-SHOW</text>`;
+
+      for (let i = 0; i < 615; i++) {
+        const cx = sX.appear + (i % 41) * 4.4;
+        const cy = 54 + Math.floor(i / 41) * 4.4;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${i < 15 ? 1.8 : 1.4}" fill="${i < 15 ? "#4f46e5" : "#64748b"}" />`;
+      }
+      out += `<text x="320" y="148" font-size="18" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">576,793</text>`;
+      out += `<text x="382" y="148" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748b">SAT</text>`;
+
+      out += `<path d="M 504,54 C 560,54 575,80 626,80 L 626,86 C 575,86 560,60 504,60 Z" fill="#4f46e5" opacity="0.45" />`;
+      out += `<path d="M 504,60 C 542,60 552,126 564,156 L 516,156 C 512,126 508,118 504,118 Z" fill="url(#g-drain)" />`;
+      out += `<text x="542" y="168" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">-97.5% CUT</text>`;
+
+      for (let i = 0; i < 15; i++) {
+        out += `<circle cx="${sX.mains + (i % 5) * 7}" cy="${74 + Math.floor(i / 5) * 7}" r="2.3" fill="${i < 3 ? "#7c3aed" : "#6366f1"}" />`;
+      }
+      out += `<text x="630" y="148" font-size="18" font-family="Instrument Serif, Georgia, serif" fill="#4f46e5">14,161</text>`;
+      out += `<text x="680" y="148" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748b">MAINS</text>`;
+
+      out += `<path d="M 672,81 C 790,81 840,82 954,82 L 954,86 C 840,86 790,86 672,86 Z" fill="#7c3aed" opacity="0.35" />`;
+      for (let i = 0; i < 3; i++) {
+        out += `<circle cx="${sX.oral + i * 10}" cy="84" r="3" fill="${i === 1 ? "#e11d48" : "#7c3aed"}" />`;
+      }
+      out += `<text x="955" y="148" font-size="18" font-family="Instrument Serif, Georgia, serif" fill="#7c3aed">2,736</text>`;
+      out += `<text x="1000" y="148" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748b">ORAL</text>`;
+
+      out += `<path d="M 992,83 L 1200,83" stroke="#059669" stroke-width="2" stroke-dasharray="4 4" opacity="0.65" />`;
+      out += `<circle cx="${sX.final}" cy="83" r="14" fill="#fef08a" opacity="0.65" class="gold-ring" />`;
+      out += `<circle cx="${sX.final}" cy="83" r="6" fill="#ca8a04" stroke="#ffffff" stroke-width="2" />`;
+      out += `<text x="1234" y="80" font-size="24" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">958</text>`;
+      out += `<text x="1234" y="96" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#059669">0.10% PICKED</text>`;
+
+      out += `<line x1="24" y1="188" x2="1336" y2="188" stroke="#e2e8f0" stroke-width="1" />`;
+
+      // --- MAIN STAGE: 11 PAPERS + 0.5H BLADE (WIDTH=HOURS, HEIGHT=MARKS) ---
+      out += `<text x="24" y="212" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#64748b">02 · PAPER GEOMETRY · WIDTH = HOURS, HEIGHT = MARKS</text>`;
+
+      const baseLineY = 524;
+      const pxPerHour = 23;
+      const pxPerMark = 0.82;
+      const gaps = { gs1: 12, csat: 44, pA: 12, pB: 44, g1: 10, g2: 10, g3: 24, es: 10, g4: 10, o1: 10, o2: 38 };
+
+      const pos = [];
+      let curX = 36;
+      PAPERS.forEach(p => {
+        const w = p.hours * pxPerHour;
+        const h = p.marks * pxPerMark;
+        pos.push({ ...p, x: curX, y: baseLineY - h, w, h });
+        curX += w + (gaps[p.id] || 10);
+      });
+
+      const oralX = curX, oralW = 14, oralH = 275 * pxPerMark, oralY = baseLineY - oralH;
+      const rankX = 1130, rankTopY = 262, rankH = 262;
+      const pGs1 = pos[0], pCsat = pos[1], pA = pos[2], pB = pos[3], pG1 = pos[4], pG3 = pos[6], pEs = pos[7], pO2 = pos[10];
+
+      // Overhead brackets
+      out += `<path d="M ${pG1.x},${pG1.y - 16} L ${pG1.x},${pG1.y - 24} L ${pG3.x + pG3.w},${pG3.y - 24} L ${pG3.x + pG3.w},${pG3.y - 16}" fill="none" stroke="#4f46e5" stroke-width="1.5" />`;
+      out += `<text x="${(pG1.x + pG3.x + pG3.w)/2}" y="${pG1.y - 31}" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#4f46e5">PRELIMS OVERLAP · 42.9%</text>`;
+
+      out += `<path d="M ${pEs.x},${pEs.y - 16} L ${pEs.x},${pEs.y - 24} L ${pO2.x + pO2.w},${pO2.y - 24} L ${pO2.x + pO2.w},${pO2.y - 16}" fill="none" stroke="#9333ea" stroke-width="2" />`;
+      out += `<text x="${(pEs.x + pO2.x + pO2.w)/2}" y="${pEs.y - 31}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#7c3aed">∅ ZERO IN PRELIMS · 57.1%</text>`;
+
+      out += `<line x1="${oralX + oralW/2}" y1="${oralY - 22}" x2="${oralX + oralW/2}" y2="${oralY - 6}" stroke="#e11d48" stroke-width="1.5" />`;
+      out += `<text x="${oralX + oralW/2}" y="${oralY - 29}" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">0.5h ORAL</text>`;
+
+      // Arched bridge: GS-I -> GS I-III ONLY
+      out += `<path d="M ${pGs1.x + pGs1.w/2},${pGs1.y} C ${pGs1.x + pGs1.w/2},242 ${(pG1.x + pG3.x + pG3.w)/2},242 ${(pG1.x + pG3.x + pG3.w)/2},${pG1.y - 44}" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="4 4" opacity="0.6" />`;
+
+      // Zero-Rank Drain
+      [pGs1, pCsat, pA, pB].forEach(p => {
+        const cx = p.x + p.w / 2;
+        out += `<path d="M ${p.x + 8},${baseLineY} L ${p.x + p.w - 8},${baseLineY} L ${cx + 6},630 L ${cx - 6},630 Z" fill="url(#g-drain)" opacity="0.8" />`;
+      });
+      out += `<rect x="${pGs1.x}" y="634" width="${(pB.x + pB.w) - pGs1.x}" height="34" rx="7" fill="#fff1f2" stroke="#fda4af" stroke-width="1.5" />`;
+      out += `<text x="${(pGs1.x + pB.x + pB.w)/2}" y="655" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#be123c">1,000 MARKS → 0 RANK WEIGHT (VETO ONLY)</text>`;
+
+      // Merit flow -> Final Rank
+      const mMidY = baseLineY + 52;
+      out += `<path d="M ${pG1.x},${baseLineY + 10} L ${pG1.x},${mMidY} L ${rankX - 30},${mMidY} C ${rankX - 5},${mMidY} ${rankX - 18},${rankTopY + rankH * 0.65} ${rankX},${rankTopY + rankH * 0.65}" fill="none" stroke="${anyVeto ? "#cbd5e1" : "#7c3aed"}" stroke-width="${anyVeto ? 3 : 10}" opacity="${anyVeto ? 0.5 : 0.28}" />`;
+      out += `<text x="${(pG1.x + pO2.x + pO2.w)/2}" y="${mMidY + 20}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="${anyVeto ? "#e11d48" : "#6d28d9"}">${anyVeto ? "✕ SEVERED BY VETO GATE" : "1,750 MERIT MARKS (21h) → 86.4% WEIGHT"}</text>`;
+
+      // Oral blade laser
+      out += `<path d="M ${oralX + oralW},${oralY + 40} C ${oralX + 65},${oralY + 40} ${rankX - 55},${rankTopY + 35} ${rankX},${rankTopY + 35} L ${rankX},${rankTopY + 115} C ${rankX - 55},${rankTopY + 115} ${oralX + 65},${oralY + 150} ${oralX + oralW},${oralY + 150} Z" fill="#e11d48" opacity="${anyVeto ? 0.08 : 0.22}" />`;
+
+      // Render 11 clickable drill-down paper blocks
+      pos.forEach(p => {
+        const isVeto = p.role === "veto", isReset = p.role === "reset";
+        const isVoided = anyVeto && (p.role === "overlap" || p.role === "blind");
+        const drillTarget = (p.zone === "prelims") ? "prelims" : (p.zone === "veto" ? "veto" : "mains");
+
+        let fill = p.color, stroke = "none", tc = "#ffffff";
+        if (isReset) { fill = "url(#hatch-slate)"; stroke = "#94a3b8"; tc = "#334155"; }
+        else if (isVeto) { fill = "url(#hatch-rose)"; stroke = "#e11d48"; tc = "#9f1239"; }
+        else if (isVoided) { fill = "#e2e8f0"; stroke = "#cbd5e1"; tc = "#94a3b8"; }
+
+        out += `
+          <g class="drill-block" data-drill="${drillTarget}" data-tip="${p.tip}">
+            <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${isVeto || isReset ? 1.8 : 0}" />
+            <text x="${p.x + p.w/2}" y="${p.y + 22}" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="${tc}">${p.label}</text>
+            <text x="${p.x + p.w/2}" y="${p.y + 38}" text-anchor="middle" font-size="9.5" font-family="Inter, sans-serif" fill="${tc}" opacity="0.88">${p.sub}</text>
+            <text x="${p.x + p.w/2}" y="${p.y + p.h/2 + 4}" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" fill="${tc}" opacity="0.45">⊕</text>
+            <text x="${p.x + p.w/2}" y="${p.y + p.h - 24}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="${tc}">${p.marks}</text>
+            <text x="${p.x + p.w/2}" y="${p.y + p.h - 10}" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="${tc}" opacity="0.78">${p.hours}h</text>
+          </g>
+        `;
+      });
+
+      // Clickable 0.5h Interview Blade -> zooms into L1: Oral Corridor
+      out += `
+        <g class="drill-block" data-drill="oral" data-tip="0.5h Interview (275m) · Click to zoom into 108-mark corridor & services">
+          <rect x="${oralX}" y="${oralY}" width="${oralW}" height="${oralH}" rx="4" fill="#e11d48" />
+          <text x="${oralX + oralW/2}" y="${baseLineY + 18}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">275</text>
+          <text x="${oralX + oralW/2}" y="${baseLineY + 32}" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#e11d48">0.5h</text>
+        </g>
+      `;
+
+      // Clickable Final Corridor -> zooms into L1: Oral Corridor
+      const minS = 915, maxS = 1085;
+      const yOf = s => rankTopY + ((maxS - Math.min(maxS, Math.max(minS, s))) / (maxS - minS)) * rankH;
+      const yAir1 = yOf(1071), yCut = yOf(963), yMin = yOf(state.mainsBase + 135), yMax = yOf(state.mainsBase + 225), yNow = yOf(finalScore);
+
+      out += `
+        <g class="drill-block" data-drill="oral" data-tip="2025 Final Merit Corridor · Click to zoom inside 1,087 seats">
+          <text x="${rankX}" y="${rankTopY - 18}" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">03 · FINAL MERIT (2,025) ⊕</text>
+          <rect x="${rankX}" y="${rankTopY}" width="112" height="${rankH}" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <rect x="${rankX + 2}" y="${yAir1}" width="108" height="${yCut - yAir1}" rx="4" fill="#10b981" opacity="${anyVeto ? 0.1 : 0.24}" />
+          <rect x="${rankX + 124}" y="${yMax}" width="12" height="${yMin - yMax}" rx="6" fill="#e11d48" opacity="0.85" />
+          <text x="${rankX + 130}" y="${yMax - 16}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">90m</text>
+          <text x="${rankX + 130}" y="${yMax - 5}" text-anchor="middle" font-size="8.5" font-family="JetBrains Mono, monospace" fill="#9f1239">SWING</text>
+          <line x1="${rankX}" y1="${yAir1}" x2="${rankX + 112}" y2="${yAir1}" stroke="#0f172a" stroke-width="1.5" />
+          <text x="${rankX + 6}" y="${yAir1 - 5}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">AIR1 1,071</text>
+          <line x1="${rankX}" y1="${yCut}" x2="${rankX + 112}" y2="${yCut}" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 2" />
+          <text x="${rankX + 6}" y="${yCut + 13}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#059669">CUTOFF 963</text>
+          <text x="${rankX + 56}" y="${(yAir1 + yCut)/2 + 4}" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#065f46">108 SPAN</text>
+      `;
+      if (!anyVeto) {
+        const pc = passFinal ? "#059669" : "#e11d48";
+        const tier = finalScore >= 1005 ? "IAS" : (finalScore >= 993 ? "IFS" : (finalScore >= 981 ? "IPS" : (finalScore >= 963 ? "GRP A" : "OUT")));
+        out += `<line x1="${rankX - 6}" y1="${yNow}" x2="${rankX + 138}" y2="${yNow}" stroke="${pc}" stroke-width="2.5" />`;
+        out += `<rect x="${rankX + 142}" y="${yNow - 11}" width="66" height="22" rx="5" fill="${pc}" />`;
+        out += `<text x="${rankX + 175}" y="${yNow + 4}" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">${finalScore} ${tier}</text>`;
+      } else {
+        out += `<rect x="${rankX + 10}" y="${rankTopY + rankH/2 - 15}" width="92" height="30" rx="6" fill="#e11d48" /><text x="${rankX + 56}" y="${rankTopY + rankH/2 + 4}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">VOID · 0</text>`;
+      }
+      out += `</g>`;
+
+      // Bottom time axis
+      out += `<line x1="${pA.x}" y1="704" x2="${pO2.x + pO2.w}" y2="704" stroke="#334155" stroke-width="2" />`;
+      out += `<text x="${(pA.x + pO2.x + pO2.w)/2}" y="722" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#334155">←———— 27 HOURS HANDWRITTEN MAINS (9 PAPERS) ————→</text>`;
+      out += `<line x1="${oralX}" y1="704" x2="${oralX + oralW}" y2="704" stroke="#e11d48" stroke-width="4" />`;
+      out += `<text x="${oralX + oralW/2}" y="722" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">0.5h</text>`;
+
+      svg.innerHTML = out;
+      wireDrillHandlers();
+
+      // L0 Minimal Control
+      document.getElementById("layerControls").innerHTML = `
+        <div class="flex items-center gap-3 font-mono-num text-xs text-slate-600">
+          <span>INTERVIEW LEVERAGE:</span>
+          <input type="range" id="ctrlOral" class="clean-slider w-36" min="135" max="225" step="1" value="${state.oralScore}" />
+          <span class="font-bold text-rose-600 w-10">${state.oralScore}</span>
+          <span class="text-slate-300">|</span>
+          <span class="text-slate-400 text-[11px]">Click any Prelims, Veto, Mains, or Final block to zoom deeper</span>
+        </div>
+      `;
+      document.getElementById("ctrlOral").addEventListener("input", e => { state.oralScore = Number(e.target.value); render(); });
+    }
+
+    // =========================================================================
+    // LAYER 1A: INSIDE PRELIMS — 100Q GS-I MINEFIELD + 80Q CSAT CLIFF
+    // =========================================================================
+    function renderL1Prelims() {
+      const svg = document.getElementById("mainSvg");
+      const correct = Math.round(state.attempted * (state.accuracy / 100));
+      const wrong = state.attempted - correct;
+      const netGs1 = Math.max(0, +(correct * 2 - wrong * (2 / 3)).toFixed(2));
+      const gs1Pass = netGs1 >= 92.66;
+      const csatPass = state.csatMarks >= 66.67;
+      const netCsatQ = Math.round(state.csatMarks / 2.5);
+
+      const cells100 = [];
+      GS1_2026_SUBJECTS.forEach(s => { for (let i = 0; i < s.count; i++) cells100.push(s); });
+
+      let out = commonDefs();
+      out += `<text x="36" y="42" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">PRELIMS GS-I · 100 MCQ MINEFIELD (-1/3 PENALTY)</text>`;
+      out += `<text x="720" y="42" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">PRELIMS CSAT · 80Q HARD CLIFF (≥33% = 66.7)</text>`;
+
+      // 10x10 GS-I Grid (each cell 44x44)
+      for (let i = 0; i < 100; i++) {
+        const col = i % 10, row = Math.floor(i / 10);
+        const x = 36 + col * 52, y = 70 + row * 52;
+        const subj = cells100[i];
+        let fill = "#e2e8f0", txt = "";
+        if (state.gs1ColorMode === "subject") {
+          fill = subj.color;
+          txt = subj.name.slice(0, 3);
+        } else {
+          if (i < correct) { fill = "#10b981"; txt = "+2"; }
+          else if (i < correct + wrong) { fill = "#f43f5e"; txt = "-.67"; }
+          else { fill = "#f1f5f9"; txt = "0"; }
+        }
+        out += `
+          <g data-tip="Q${i+1} · ${subj.name} (Feeds ${subj.mains})">
+            <rect x="${x}" y="${y}" width="46" height="46" rx="7" fill="${fill}" />
+            <text x="${x + 23}" y="${y + 27}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" fill="${fill === "#f1f5f9" ? "#94a3b8" : "#ffffff"}">${txt}</text>
+          </g>
+        `;
+      }
+
+      // GS-I Live Score Readout Bar
+      out += `<text x="36" y="625" font-size="34" font-family="Instrument Serif, Georgia, serif" fill="${gs1Pass ? "#059669" : "#e11d48"}">${netGs1.toFixed(1)}</text>`;
+      out += `<text x="125" y="625" font-size="13" font-family="JetBrains Mono, monospace" fill="#64748b">/ 200  (CUTOFF 92.66 · ${gs1Pass ? "PASS" : "ELIMINATED"})</text>`;
+      out += `<text x="36" y="655" font-size="11.5" font-family="JetBrains Mono, monospace" fill="#64748b">+${(correct*2).toFixed(0)} RIGHT   -${(wrong*2/3).toFixed(1)} PENALTY   ${100-state.attempted} SKIPPED</text>`;
+
+      // 10x8 CSAT Grid (each cell 44x44)
+      for (let i = 0; i < 80; i++) {
+        const col = i % 10, row = Math.floor(i / 10);
+        const x = 720 + col * 52, y = 70 + row * 52;
+        const filled = i < netCsatQ;
+        const fill = filled ? (csatPass ? "#059669" : "#e11d48") : "#f1f5f9";
+        const isCliff = i === 26;
+        out += `
+          <rect x="${x}" y="${y}" width="46" height="46" rx="7" fill="${fill}" stroke="${isCliff ? "#d97706" : "none"}" stroke-width="${isCliff ? 3 : 0}" />
+          ${isCliff ? `<text x="${x + 23}" y="${y + 27}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">33%</text>` : ""}
+        `;
+      }
+
+      // CSAT Score Readout + RESET Wall
+      out += `<text x="720" y="535" font-size="34" font-family="Instrument Serif, Georgia, serif" fill="${csatPass ? "#059669" : "#e11d48"}">${state.csatMarks.toFixed(1)}</text>`;
+      out += `<text x="805" y="535" font-size="13" font-family="JetBrains Mono, monospace" fill="#64748b">/ 200  (CLIFF 66.7 · ${csatPass ? "SAFE" : "VETOED"})</text>`;
+
+      out += `<rect x="720" y="575" width="516" height="86" rx="12" fill="#fff1f2" stroke="#fda4af" stroke-width="1.5" />`;
+      out += `<text x="978" y="612" text-anchor="middle" font-size="15" font-family="JetBrains Mono, monospace" font-weight="700" fill="#be123c">SCORE RESET WALL → 0 CARRIED TO MAINS</text>`;
+      out += `<text x="978" y="638" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" fill="#9f1239">576,793 SAT  →  14,161 SURVIVE (2.5%)</text>`;
+
+      svg.innerHTML = out;
+
+      document.getElementById("layerControls").innerHTML = `
+        <div class="flex flex-wrap items-center gap-4 font-mono-num text-xs text-slate-600">
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button type="button" id="btnModeScore" class="px-2.5 py-1 rounded ${state.gs1ColorMode==="score"?"bg-slate-900 text-white":"text-slate-600"}">Penalty View</button>
+            <button type="button" id="btnModeSubj" class="px-2.5 py-1 rounded ${state.gs1ColorMode==="subject"?"bg-slate-900 text-white":"text-slate-600"}">2026 Subjects</button>
+          </div>
+          <label class="flex items-center gap-2">ATTEMPTED <input type="range" id="cAtt" class="clean-slider w-24" min="50" max="100" value="${state.attempted}" /> <strong>${state.attempted}</strong></label>
+          <label class="flex items-center gap-2">ACCURACY <input type="range" id="cAcc" class="clean-slider w-24" min="40" max="90" value="${state.accuracy}" /> <strong>${state.accuracy}%</strong></label>
+          <label class="flex items-center gap-2">CSAT <input type="range" id="cCsat" class="clean-slider w-24" min="35" max="125" step="2.5" value="${state.csatMarks}" /> <strong class="${csatPass?"text-emerald-700":"text-rose-600"}">${state.csatMarks}</strong></label>
+        </div>
+      `;
+      document.getElementById("btnModeScore").addEventListener("click", () => { state.gs1ColorMode = "score"; render(); });
+      document.getElementById("btnModeSubj").addEventListener("click", () => { state.gs1ColorMode = "subject"; render(); });
+      document.getElementById("cAtt").addEventListener("input", e => { state.attempted = Number(e.target.value); render(); });
+      document.getElementById("cAcc").addEventListener("input", e => { state.accuracy = Number(e.target.value); render(); });
+      document.getElementById("cCsat").addEventListener("input", e => { state.csatMarks = Number(e.target.value); render(); });
+    }
+
+    // =========================================================================
+    // LAYER 1B: INSIDE VETO GATE — THE 300-MARK GUILLOTINE
+    // =========================================================================
+    function renderL1Veto() {
+      const svg = document.getElementById("mainSvg");
+      const pass = state.langScore >= 75;
+      const barH = 440;
+      const topY = 120;
+      const fillH = (state.langScore / 300) * barH;
+      const cutY = topY + barH - (75 / 300) * barH;
+
+      let out = commonDefs();
+      out += `<text x="60" y="54" font-size="13" font-family="JetBrains Mono, monospace" font-weight="700" fill="#be123c">ASYMMETRIC VETO GUILLOTINE · PAPER A (300 MARKS)</text>`;
+
+      // Giant 300-mark Tower
+      out += `<rect x="120" y="${topY}" width="180" height="${barH}" rx="12" fill="url(#hatch-rose)" stroke="#e11d48" stroke-width="2" />`;
+      out += `<rect x="120" y="${topY + barH - fillH}" width="180" height="${fillH}" rx="10" fill="${pass ? "#0f172a" : "#e11d48"}" opacity="0.88" />`;
+
+      // 25% Guillotine Line (75 / 300)
+      out += `<line x1="80" y1="${cutY}" x2="340" y2="${cutY}" stroke="#e11d48" stroke-width="3" stroke-dasharray="6 4" />`;
+      out += `<text x="352" y="${cutY + 5}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e11d48">75 / 300 (25% CLIFF)</text>`;
+
+      // Score readout on tower
+      out += `<text x="210" y="${topY - 18}" text-anchor="middle" font-size="36" font-family="Instrument Serif, Georgia, serif" fill="${pass ? "#0f172a" : "#e11d48"}">${state.langScore} / 300</text>`;
+
+      // Arrow to 7 Mains Papers (Either intact purple or SHATTERED GRAY!)
+      out += `<path d="M 320,340 L 560,340" stroke="${pass ? "#7c3aed" : "#e11d48"}" stroke-width="${pass ? 8 : 3}" stroke-dasharray="${pass ? "none" : "8 6"}" opacity="0.5" />`;
+      out += `<text x="440" y="324" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="${pass ? "#64748b" : "#e11d48"}">${pass ? "RANK BONUS: +0" : "✕ PAPERS VOIDED"}</text>`;
+
+      // 7 Merit Papers on right
+      const merit = PAPERS.filter(p => p.role === "overlap" || p.role === "blind");
+      merit.forEach((p, i) => {
+        const x = 580 + i * 96;
+        const rot = pass ? 0 : (i % 2 === 0 ? -7 : 8);
+        const dy = pass ? 0 : (i % 3) * 18;
+        out += `
+          <g transform="translate(${x}, ${190 + dy}) rotate(${rot})">
+            <rect width="80" height="310" rx="8" fill="${pass ? p.color : "#e2e8f0"}" stroke="${pass ? "none" : "#cbd5e1"}" stroke-width="2" />
+            <text x="40" y="34" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="${pass ? "#ffffff" : "#94a3b8"}">${p.label}</text>
+            <text x="40" y="290" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="${pass ? "#ffffff" : "#94a3b8"}">${pass ? "250" : "VOID"}</text>
+          </g>
+        `;
+      });
+
+      out += `<text x="915" y="570" text-anchor="middle" font-size="15" font-family="JetBrains Mono, monospace" font-weight="700" fill="${pass ? "#4f46e5" : "#e11d48"}">${pass ? "ALL 7 MERIT PAPERS EVALUATED (1,750 MARKS)" : "1 MARK SHORT (74/300) → ALL 1,750 MARKS UNREAD"}</text>`;
+
+      svg.innerHTML = out;
+
+      document.getElementById("layerControls").innerHTML = `
+        <div class="flex items-center gap-4 font-mono-num text-xs text-slate-600">
+          <span>DRAG PAPER A SCORE BELOW 75:</span>
+          <input type="range" id="cLang" class="clean-slider w-56" min="40" max="300" step="1" value="${state.langScore}" />
+          <strong class="${pass ? "text-slate-900" : "text-rose-600"} w-16">${state.langScore} / 300</strong>
+          <button type="button" id="btnSnap74" class="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-bold">Snap to 74</button>
+          <button type="button" id="btnSnap290" class="px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-bold">Snap to 290 (+0 Rank)</button>
+        </div>
+      `;
+      document.getElementById("cLang").addEventListener("input", e => { state.langScore = Number(e.target.value); render(); });
+      document.getElementById("btnSnap74").addEventListener("click", () => { state.langScore = 74; render(); });
+      document.getElementById("btnSnap290").addEventListener("click", () => { state.langScore = 290; render(); });
+    }
+
+    // =========================================================================
+    // LAYER 1C: INSIDE MAINS — 7 PAPERS × INTERNAL QUESTION ARCHITECTURE (Click any -> L2!)
+    // =========================================================================
+    function renderL1Mains() {
+      const svg = document.getElementById("mainSvg");
+      const merit = PAPERS.filter(p => p.role === "overlap" || p.role === "blind");
+
+      let out = commonDefs();
+      out += `<text x="36" y="42" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">MAINS 7 MERIT PAPERS · INTERNAL QUESTION BLOCKS (CLICK ANY PAPER TO ZOOM TO L2 ⊕)</text>`;
+
+      // Brackets
+      out += `<rect x="36" y="66" width="520" height="32" rx="6" fill="#eef2ff" /><text x="296" y="86" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#4338ca">PRELIMS OVERLAP · 3 PAPERS · 750 MARKS (42.9%)</text>`;
+      out += `<rect x="584" y="66" width="740" height="32" rx="6" fill="#faf5ff" stroke="#d8b4fe" /><text x="954" y="86" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#7e22ce">∅ ZERO IN PRELIMS · 4 PAPERS · 1,000 MARKS (57.1%)</text>`;
+
+      merit.forEach((p, idx) => {
+        const x = idx < 3 ? (36 + idx * 178) : (584 + (idx - 3) * 188);
+        const w = idx < 3 ? 164 : 174;
+        const y = 118, h = 520;
+
+        out += `<g class="drill-block" data-paper-l2="${p.id}" data-tip="Click to zoom into ${p.label} 3-hour writing clock (L2)">`;
+        out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#f8fafc" stroke="${p.color}" stroke-width="2" />`;
+        out += `<text x="${x + w/2}" y="${y + 30}" text-anchor="middle" font-size="15" font-family="JetBrains Mono, monospace" font-weight="700" fill="${p.color}">${p.label} ⊕</text>`;
+        out += `<text x="${x + w/2}" y="${y + 48}" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748b">${p.sub} · 250m · 3h</text>`;
+
+        // Draw authentic internal question geometry per paper type!
+        if (p.id === "es") {
+          // 2 Giant 125-mark Essay Monoliths (1,000-1,200 words each)
+          for (let q = 0; q < 2; q++) {
+            out += `<rect x="${x + 16}" y="${y + 72 + q * 214}" width="${w - 32}" height="196" rx="8" fill="${p.color}" opacity="0.88" />`;
+            out += `<text x="${x + w/2}" y="${y + 164 + q * 214}" text-anchor="middle" font-size="14" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">ESSAY ${q+1}</text>`;
+            out += `<text x="${x + w/2}" y="${y + 184 + q * 214}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#e9d5ff">125m · 1,200w</text>`;
+          }
+        } else if (p.id === "g4") {
+          // Ethics: Section A Theory (130m) + Section B 6 Case Studies (120m)
+          out += `<rect x="${x + 16}" y="${y + 72}" width="${w - 32}" height="180" rx="8" fill="${p.color}" opacity="0.72" />`;
+          out += `<text x="${x + w/2}" y="${y + 166}" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">THEORY · 130m</text>`;
+          for (let c = 0; c < 6; c++) {
+            const cy = y + 266 + c * 38;
+            out += `<rect x="${x + 16}" y="${cy}" width="${w - 32}" height="30" rx="5" fill="${p.color}" opacity="0.95" />`;
+            out += `<text x="${x + w/2}" y="${cy + 19}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#ffffff">CASE ${c+1} · 20m</text>`;
+          }
+        } else if (p.id === "o1" || p.id === "o2") {
+          // Optional: 5 Compulsory + Choice blocks (50m × 5)
+          for (let b = 0; b < 5; b++) {
+            const by = y + 72 + b * 85;
+            out += `<rect x="${x + 16}" y="${by}" width="${w - 32}" height="74" rx="7" fill="${p.color}" opacity="${0.72 + b*0.05}" />`;
+            out += `<text x="${x + w/2}" y="${by + 41}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">Q${b+1} · 50m</text>`;
+          }
+        } else {
+          // GS I, II, III: 10×10m (150w) + 10×15m (250w) = 20 Questions!
+          for (let q = 0; q < 10; q++) {
+            const qx = x + 16 + (q % 2) * ((w - 38) / 2 + 6);
+            const qy = y + 72 + Math.floor(q / 2) * 34;
+            out += `<rect x="${qx}" y="${qy}" width="${(w - 38) / 2}" height="28" rx="4" fill="${p.color}" opacity="0.65" />`;
+            out += `<text x="${qx + (w - 38)/4}" y="${qy + 18}" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#ffffff">10m</text>`;
+          }
+          for (let q = 0; q < 10; q++) {
+            const qx = x + 16 + (q % 2) * ((w - 38) / 2 + 6);
+            const qy = y + 252 + Math.floor(q / 2) * 48;
+            out += `<rect x="${qx}" y="${qy}" width="${(w - 38) / 2}" height="42" rx="4" fill="${p.color}" opacity="0.95" />`;
+            out += `<text x="${qx + (w - 38)/4}" y="${qy + 25}" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">15m</text>`;
+          }
+        }
+        out += `</g>`;
+      });
+
+      svg.innerHTML = out;
+      svg.querySelectorAll("[data-paper-l2]").forEach(el => {
+        el.addEventListener("click", () => go(["mains", el.getAttribute("data-paper-l2")]));
+      });
+      document.getElementById("layerControls").innerHTML = `
+        <span class="font-mono-num text-xs text-slate-400">CLICK ANY OF THE 7 PAPERS TO ZOOM INTO ITS 180-MINUTE EXAM CLOCK (LAYER 2)</span>
+      `;
+    }
+
+    // =========================================================================
+    // LAYER 2A: INSIDE A SINGLE MAINS PAPER — 180-MINUTE WRITING CLOCK
+    // =========================================================================
+    function renderL2Paper(pid) {
+      const svg = document.getElementById("mainSvg");
+      const p = PAPERS.find(x => x.id === pid) || PAPERS[4];
+      const qCount = p.id === "es" ? 2 : (p.id === "g4" ? 12 : (p.id.startsWith("o") ? 5 : 20));
+      const minPerQ = (180 / qCount).toFixed(1);
+      const words = p.id === "es" ? 2400 : 4000;
+
+      let out = commonDefs();
+      out += `<text x="680" y="64" text-anchor="middle" font-size="38" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">${p.label} · ${p.sub} · 180-Minute Pressure Clock</text>`;
+
+      // Circular 180-min radial pie sliced into qCount equal wedges!
+      const cx = 420, cy = 390, r = 220;
+      for (let i = 0; i < qCount; i++) {
+        const a0 = (i / qCount) * Math.PI * 2 - Math.PI / 2;
+        const a1 = ((i + 1) / qCount) * Math.PI * 2 - Math.PI / 2 - 0.03;
+        const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+        const large = (a1 - a0) > Math.PI ? 1 : 0;
+        const op = 0.45 + (i / qCount) * 0.5;
+        out += `<path d="M ${cx},${cy} L ${x0.toFixed(1)},${y0.toFixed(1)} A ${r},${r} 0 ${large} 1 ${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${p.color}" opacity="${op.toFixed(2)}" />`;
+      }
+      out += `<circle cx="${cx}" cy="${cy}" r="110" fill="#ffffff" />`;
+      out += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="42" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">${minPerQ}m</text>`;
+      out += `<text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" fill="#64748b">PER QUESTION</text>`;
+
+      // Right-hand pure metric blocks
+      const stats = [
+        { k: "TOTAL DURATION", v: "180 min", sub: "3h non-stop handwritten" },
+        { k: "QUESTIONS", v: `${qCount} units`, sub: p.id === "es" ? "2 × 125m essays" : "250 marks total" },
+        { k: "TARGET OUTPUT", v: `~${words.toLocaleString()}w`, sub: `${Math.round(words / 180)} words / minute` },
+        { k: "MAINS CUTOFF RATE", v: "42.2%", sub: "739 / 1,750 (General 2025)" }
+      ];
+      stats.forEach((st, i) => {
+        const sy = 175 + i * 114;
+        out += `<rect x="740" y="${sy}" width="460" height="92" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5" />`;
+        out += `<text x="768" y="${sy + 30}" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="#64748b">${st.k}</text>`;
+        out += `<text x="768" y="${sy + 68}" font-size="32" font-family="Instrument Serif, Georgia, serif" fill="${p.color}">${st.v}</text>`;
+        out += `<text x="1174" y="${sy + 56}" text-anchor="end" font-size="12" font-family="JetBrains Mono, monospace" fill="#475569">${st.sub}</text>`;
+      });
+
+      svg.innerHTML = out;
+      document.getElementById("layerControls").innerHTML = `
+        <span class="font-mono-num text-xs text-slate-400">LAYER 2 (DEEPEST ZOOM) · PRESS ESC OR CLICK BREADCRUMB TO STEP BACK</span>
+      `;
+    }
+
+    // =========================================================================
+    // LAYER 1D: INSIDE ORAL CORRIDOR — 108-MARK ZOOM + 1,087 SEATS (Click IAS -> L2 LBSNAA!)
+    // =========================================================================
+    function renderL1Oral() {
+      const svg = document.getElementById("mainSvg");
+      const finalScore = state.mainsBase + state.oralScore;
+
+      let out = commonDefs();
+      out += `<text x="48" y="46" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">0.5h INTERVIEW LEVERAGE (275m) → 108-MARK GENERAL CORRIDOR → 1,087 SEATS (CSE 2025)</text>`;
+
+      // Left: Vertical 108-Mark Zoomed Scale (920..1080)
+      const gX = 90, gY = 90, gH = 540, minS = 920, maxS = 1080;
+      const yOf = s => gY + ((maxS - Math.min(maxS, Math.max(minS, s))) / (maxS - minS)) * gH;
+      const yAir1 = yOf(1071), y1000 = yOf(1000), yGen = yOf(963), yObc = yOf(931), yNow = yOf(finalScore);
+
+      out += `<rect x="${gX}" y="${gY}" width="220" height="${gH}" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />`;
+      out += `<rect x="${gX + 4}" y="${yAir1}" width="212" height="${yGen - yAir1}" rx="6" fill="#10b981" opacity="0.22" />`;
+
+      // Benchmarks
+      [
+        { y: yAir1, lbl: "AIR 1 · 1,071", col: "#0f172a" },
+        { y: y1000, lbl: "1,000+ (103 PPL)", col: "#4f46e5" },
+        { y: yGen,  lbl: "GENERAL CUTOFF 963", col: "#059669" },
+        { y: yObc,  lbl: "OBC CUTOFF 931", col: "#64748b" }
+      ].forEach(b => {
+        out += `<line x1="${gX}" y1="${b.y}" x2="${gX + 220}" y2="${b.y}" stroke="${b.col}" stroke-width="1.5" stroke-dasharray="4 3" />`;
+        out += `<text x="${gX + 12}" y="${b.y - 6}" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="${b.col}">${b.lbl}</text>`;
+      });
+
+      // Live candidate beam shooting into the 5 Service Bars
+      const landed = SERVICES_2025.find(s => finalScore >= s.minScore);
+      const pinCol = landed ? landed.color : "#e11d48";
+      out += `<line x1="${gX - 18}" y1="${yNow}" x2="540" y2="${yNow}" stroke="${pinCol}" stroke-width="3" />`;
+      out += `<circle cx="${gX + 220}" cy="${yNow}" r="7" fill="${pinCol}" stroke="#ffffff" stroke-width="2" />`;
+      out += `<rect x="${gX + 236}" y="${yNow - 16}" width="118" height="32" rx="6" fill="${pinCol}" />`;
+      out += `<text x="${gX + 295}" y="${yNow + 5}" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">${finalScore} ${landed ? landed.name : "OUT"}</text>`;
+
+      // Right: 5 Proportional Service Bars (Click IAS -> L2 LBSNAA 94-Week Timeline!)
+      SERVICES_2025.forEach((svc, i) => {
+        const sy = 100 + i * 106;
+        const barW = Math.max(95, (svc.seats / 507) * 580);
+        const isHit = landed && landed.id === svc.id;
+        const isIas = svc.id === "ias";
+        out += `
+          <g class="${isIas ? "drill-block" : ""}" ${isIas ? `data-lbsnaa="1"` : ""} data-tip="${svc.name} (${svc.full}): ${svc.seats} seats total · ${svc.gen} General${isIas ? " · CLICK FOR LBSNAA 94-WEEK TRAINING (L2)" : ""}">
+            <rect x="560" y="${sy}" width="720" height="84" rx="12" fill="${isHit ? "#f0fdf4" : "#ffffff"}" stroke="${isHit ? svc.color : "#e2e8f0"}" stroke-width="${isHit ? 2.5 : 1.5}" />
+            <rect x="576" y="${sy + 44}" width="${barW}" height="22" rx="5" fill="${svc.color}" opacity="${isHit ? 1 : 0.72}" />
+            <text x="576" y="${sy + 30}" font-size="15" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">${svc.name} · ${svc.full}${isIas ? "  ⊕ LBSNAA" : ""}</text>
+            <text x="1260" y="${sy + 30}" text-anchor="end" font-size="22" font-family="Instrument Serif, Georgia, serif" fill="${svc.color}">${svc.seats} seats</text>
+            <text x="1260" y="${sy + 60}" text-anchor="end" font-size="11" font-family="JetBrains Mono, monospace" fill="#64748b">GEN ${svc.gen} · ${((svc.seats/1087)*100).toFixed(1)}%</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = out;
+      const iasEl = svg.querySelector("[data-lbsnaa]");
+      if (iasEl) iasEl.addEventListener("click", () => go(["oral", "lbsnaa"]));
+
+      document.getElementById("layerControls").innerHTML = `
+        <div class="flex items-center gap-4 font-mono-num text-xs text-slate-600">
+          <span>SWEEP 0.5h INTERVIEW SCORE (135 → 225):</span>
+          <input type="range" id="cOralL1" class="clean-slider w-56" min="135" max="225" step="1" value="${state.oralScore}" />
+          <strong class="text-rose-600 w-10">${state.oralScore}</strong>
+          <span class="text-slate-300">|</span>
+          <span class="text-emerald-700 font-semibold">Click IAS bar to enter LBSNAA 94-Week Training (L2)</span>
+        </div>
+      `;
+      document.getElementById("cOralL1").addEventListener("input", e => { state.oralScore = Number(e.target.value); render(); });
+    }
+
+    // =========================================================================
+    // LAYER 2B: INSIDE IAS — LBSNAA 94-WEEK PROPORTIONAL TIMELINE
+    // =========================================================================
+    function renderL2Lbsnaa() {
+      const svg = document.getElementById("mainSvg");
+      const phases = [
+        { name: "Foundation Course", weeks: 14, color: "#0d9488", loc: "LBSNAA Mussoorie", detail: "Shared IAS / IPS / IFS" },
+        { name: "Phase I Academic",  weeks: 20, color: "#2563eb", loc: "LBSNAA + Tour",    detail: "400h + 7w Winter Tour" },
+        { name: "District Training", weeks: 52, color: "#4f46e5", loc: "State Cadre",      detail: "1 Full Year Field Charge" },
+        { name: "Phase II Wrap",     weeks: 8,  color: "#7c3aed", loc: "LBSNAA + Abroad",  detail: "JNU Master's (64 cr)" }
+      ];
+
+      let out = commonDefs();
+      out += `<text x="680" y="88" text-anchor="middle" font-size="40" font-family="Instrument Serif, Georgia, serif" fill="#0f172a">LBSNAA · 2-Year Probation (94 Weeks)</text>`;
+
+      let x = 60;
+      const totalW = 1240;
+      phases.forEach(ph => {
+        const w = (ph.weeks / 94) * totalW;
+        out += `
+          <rect x="${x}" y="220" width="${w - 8}" height="240" rx="14" fill="${ph.color}" opacity="0.9" />
+          <text x="${x + (w-8)/2}" y="275" text-anchor="middle" font-size="36" font-family="Instrument Serif, Georgia, serif" fill="#ffffff">${ph.weeks}w</text>
+          <text x="${x + (w-8)/2}" y="315" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">${ph.name}</text>
+          <text x="${x + (w-8)/2}" y="342" text-anchor="middle" font-size="11" font-family="Inter, sans-serif" fill="#ffffff" opacity="0.85">${ph.loc}</text>
+          <text x="${x + (w-8)/2}" y="432" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="#ffffff" opacity="0.9">${ph.detail}</text>
+        `;
+        x += w;
+      });
+
+      svg.innerHTML = out;
+      document.getElementById("layerControls").innerHTML = `
+        <span class="font-mono-num text-xs text-slate-400">LAYER 2 (DEEPEST ZOOM) · PRESS ESC OR CLICK BREADCRUMB TO ZOOM OUT</span>
+      `;
+    }
+
+    // =========================================================================
+    // Breadcrumbs, Depth Indicator & Tooltips
+    // =========================================================================
+    function renderChrome() {
+      const nav = document.getElementById("breadcrumbNav");
+      const crumbs = [{ label: "L0 · Overview", path: [] }];
+      if (state.path[0] === "prelims") crumbs.push({ label: "L1 · Prelims 180Q", path: ["prelims"] });
+      if (state.path[0] === "veto")    crumbs.push({ label: "L1 · Veto Guillotine", path: ["veto"] });
+      if (state.path[0] === "mains")   crumbs.push({ label: "L1 · Mains 7 Papers", path: ["mains"] });
+      if (state.path[0] === "oral")    crumbs.push({ label: "L1 · 108-Mark Corridor", path: ["oral"] });
+      if (state.path[1] === "lbsnaa")  crumbs.push({ label: "L2 · LBSNAA 94w", path: ["oral", "lbsnaa"] });
+      else if (state.path[1]) {
+        const p = PAPERS.find(x => x.id === state.path[1]);
+        crumbs.push({ label: `L2 · ${p ? p.label : state.path[1]} Clock`, path: [...state.path] });
+      }
+
+      nav.innerHTML = crumbs.map((c, i) => `
+        ${i > 0 ? `<span class="text-slate-300">›</span>` : ""}
+        <button type="button" data-cidx="${i}" class="px-2 py-0.5 rounded-md transition ${
+          i === crumbs.length - 1 ? "bg-slate-900 text-white font-bold" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+        }">${c.label}</button>
+      `).join("");
+
+      nav.querySelectorAll("[data-cidx]").forEach(btn => {
+        btn.addEventListener("click", () => go(crumbs[Number(btn.dataset.cidx)].path));
+      });
+
+      const depth = state.path.length;
+      document.getElementById("btnZoomOut").classList.toggle("hidden", depth === 0);
+      document.getElementById("stageContainer").classList.toggle("nested-frame", depth > 0);
+      document.getElementById("stageContainer").classList.toggle("p-2", depth > 0);
+
+      document.getElementById("depthPills").innerHTML = [0, 1, 2].map(d => `
+        <span class="px-1.5 py-0.5 rounded ${d === depth ? "bg-rose-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">L${d}</span>
+      `).join("");
+    }
+
+    function wireDrillHandlers() {
+      document.querySelectorAll("[data-drill]").forEach(el => {
+        el.addEventListener("click", () => go([el.getAttribute("data-drill")]));
+      });
+    }
+
+    function wireTooltips() {
+      const tip = document.getElementById("vizTooltip");
+      tip.style.opacity = "0";
+      document.querySelectorAll("[data-tip]").forEach(el => {
+        el.addEventListener("mouseenter", () => { tip.textContent = el.getAttribute("data-tip"); tip.style.opacity = "1"; });
+        el.addEventListener("mousemove", e => {
+          tip.style.left = Math.min(window.innerWidth - 320, e.clientX + 14) + "px";
+          tip.style.top = (e.clientY - 34) + "px";
+        });
+        el.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+      });
+    }
+
+    function render() {
+      renderChrome();
+      const svg = document.getElementById("mainSvg");
+      svg.classList.remove("layer-enter");
+      void svg.offsetWidth;
+      svg.classList.add("layer-enter");
+
+      const [l1, l2] = state.path;
+      if (!l1) renderL0();
+      else if (l1 === "prelims") renderL1Prelims();
+      else if (l1 === "veto") renderL1Veto();
+      else if (l1 === "mains" && !l2) renderL1Mains();
+      else if (l1 === "mains" && l2) renderL2Paper(l2);
+      else if (l1 === "oral" && !l2) renderL1Oral();
+      else if (l1 === "oral" && l2 === "lbsnaa") renderL2Lbsnaa();
+
+      wireTooltips();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("btnHomeTitle").addEventListener("click", () => go([]));
+      document.getElementById("btnZoomOut").addEventListener("click", zoomOut);
+      document.addEventListener("keydown", e => { if (e.key === "Escape") zoomOut(); });
+      render();
+    });
+  </script>
+</body>
+</html>
